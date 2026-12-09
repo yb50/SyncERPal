@@ -1,6 +1,7 @@
 package com.yb.SyncERPal.controller;
 
 import com.yb.SyncERPal.model.AppUser;
+import com.yb.SyncERPal.model.CreateItemRequest;
 import com.yb.SyncERPal.model.Item;
 import com.yb.SyncERPal.model.ItemImportResult;
 import com.yb.SyncERPal.model.PageResponse;
@@ -44,9 +45,14 @@ public class ItemController {
 
     @PostMapping("/items")
     public Item createItem(
-            @RequestBody Item item,
+            @RequestBody CreateItemRequest request,
             @AuthenticationPrincipal AppUser currentUser
     ) {
+        Item item = new Item();
+        item.setName(request.getName());
+        item.setSku(request.getSku());
+        item.setLowStockThreshold(request.getLowStockThreshold());
+
         return itemService.createItem(item, currentUser.getUsername());
     }
 

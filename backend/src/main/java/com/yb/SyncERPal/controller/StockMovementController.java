@@ -1,6 +1,7 @@
 package com.yb.SyncERPal.controller;
 
 import com.yb.SyncERPal.model.AppUser;
+import com.yb.SyncERPal.model.CreateStockMovementRequest;
 import com.yb.SyncERPal.model.PageResponse;
 import com.yb.SyncERPal.model.StockMovement;
 import com.yb.SyncERPal.service.StockMovementService;
@@ -42,9 +43,16 @@ public class StockMovementController {
 
     @PostMapping("/stock-movements")
     public StockMovement createStockMovement(
-            @RequestBody StockMovement stockMovement,
+            @RequestBody CreateStockMovementRequest request,
             @AuthenticationPrincipal AppUser currentUser
     ) {
+        StockMovement stockMovement = new StockMovement();
+        stockMovement.setItemId(request.getItemId());
+        stockMovement.setLocationId(request.getLocationId());
+        stockMovement.setType(request.getType());
+        stockMovement.setQuantity(request.getQuantity());
+        stockMovement.setNote(request.getNote());
+
         return stockMovementService.createStockMovement(
                 stockMovement,
                 currentUser.getUsername()

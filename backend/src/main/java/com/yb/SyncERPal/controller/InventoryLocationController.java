@@ -1,6 +1,7 @@
 package com.yb.SyncERPal.controller;
 
 import com.yb.SyncERPal.model.AppUser;
+import com.yb.SyncERPal.model.CreateLocationRequest;
 import com.yb.SyncERPal.model.InventoryLocation;
 import com.yb.SyncERPal.model.PageResponse;
 import com.yb.SyncERPal.service.InventoryLocationService;
@@ -29,9 +30,11 @@ public class InventoryLocationController {
 
     @PostMapping("/locations")
     public InventoryLocation createLocation(
-            @RequestBody InventoryLocation inventoryLocation,
+            @RequestBody CreateLocationRequest request,
             @AuthenticationPrincipal AppUser currentUser
     ) {
+        InventoryLocation inventoryLocation = new InventoryLocation(request.getCode(), request.getName());
+
         return inventoryLocationService.createLocation(
                 inventoryLocation,
                 currentUser.getUsername()

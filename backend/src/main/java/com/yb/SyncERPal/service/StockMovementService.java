@@ -51,10 +51,6 @@ public class StockMovementService {
         return stockMovementRepository.findByItemId(itemId);
     }
 
-    public StockMovement createStockMovement(StockMovement stockMovement) {
-        return createStockMovement(stockMovement, "system");
-    }
-
     private void validateStockMovement(StockMovement stockMovement) {
         if (stockMovement.getItemId() == null) {
             throw new IllegalArgumentException("Item id is required.");
@@ -79,13 +75,13 @@ public class StockMovementService {
 
         validateStockMovement(stockMovement);
 
-        Item item = itemRepository.findItem(stockMovement.getItemId());
+        Item item = itemRepository.findItemForUpdate(stockMovement.getItemId());
 
         if (item == null) {
             throw new IllegalArgumentException("Item does not exist.");
         }
 
-        InventoryLocation location = inventoryLocationRepository.findById(stockMovement.getLocationId());
+        InventoryLocation location = inventoryLocationRepository.findByIdForUpdate(stockMovement.getLocationId());
 
         if (location == null) {
             throw new IllegalArgumentException("Location does not exist.");

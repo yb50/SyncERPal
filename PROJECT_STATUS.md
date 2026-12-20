@@ -1,70 +1,162 @@
 # SyncERPal — Project status
 
-## Overview
+## 1. Project overview
 
-SyncERPal is an ERP-lite inventory application for small businesses and warehouse employees and a full-stack portfolio project. The target release is v1.0.0. The main functionality is implemented, and remaining work focuses on stabilization. [Repository](https://github.com/yb50/SyncERPal)
+- Repository: https://github.com/yb50/SyncERPal
+- Purpose: Reliable, secure and user-friendly ERP-lite inventory management for small businesses and warehouse employees.
+- Target release: v1.0.0.
+- Current stage: Final development and stabilization.
+- Objective: Demonstrate practical business logic and professional full-stack software engineering skills.
 
-- **Backend.** Java 17, Spring Boot 4.0.6, Spring Data JPA, Spring Security, Maven, H2, REST, and Swagger/OpenAPI. Controllers handle HTTP, services own business rules and transactions, repositories manage persistence, and request DTOs define accepted input.
-- **Frontend.** React, JavaScript, Vite, and React Router, organized around function components, hooks, API modules, and reusable UI components.
-- **Development tools.** IntelliJ IDEA, VS Code, Git, GitHub, and Codex.
+Main functionality is implemented. Remaining work focuses on data integrity, security, reliability, usability, testing and portfolio documentation.
 
-## Implemented functionality
+## 2. Technology stack
 
-- First-admin setup, token-based login and logout, session restoration, and role-based permissions for ADMIN, MANAGER, and WORKER. User management includes role changes and guards against self-deletion and removal of the final administrator.
-- Item and location management, SKU validation, low-stock indicators, search, filters, sorting, pagination, and item-specific movement history.
-- Stock receipts, issues, adjustments, and transfers. Transactional stock operations track per-location balances, item totals, and stock history.
-- Dashboard, recent activity, audit logs, CSV item import with duplicate handling, and CSV exports for items, low stock, movements, transfers, balances, and audit logs.
-- Swagger/OpenAPI, health endpoint, global exception handling, development and production profiles, server-side pagination endpoints, loading states, and toast notifications.
-- Server-generated IDs for item, location, and stock movement creation, covered by backend regression tests.
+### Backend
 
-## Development workflow and learning goals
+- Java 17
+- Spring Boot 4.0.6
+- Spring Data JPA
+- Spring Security
+- Maven
+- JUnit
 
-The learning-first workflow is established. The owner chooses and authorizes manual (A), assisted (B), or automated (C) implementation, performs manual verification, and controls Git. ChatGPT supports planning, education, and independent review. Codex investigates the local repository, performs authorized edits, and runs authorized checks. [Agent instructions](AGENTS.md)
+### Frontend
 
-Prioritize learning Java, Spring Boot, React, JavaScript, API design, data integrity, security, testing, debugging, and Git. Use manual implementation for unfamiliar concepts, assisted implementation for mixed work, and automation for repetitive work, tooling problems, or persistent bugs.
+- React
+- JavaScript
+- Vite
+- React Router
 
-## Run and verify
+### Database and API
 
-- **Backend from `backend/`.** Run development with IntelliJ IDEA or `.\mvnw.cmd spring-boot:run` using the appropriate profile. Standard Maven goals are `.\mvnw.cmd test`, `.\mvnw.cmd package`, and `.\mvnw.cmd clean package`. Use disposable in-memory H2 for automated tests, including any class that otherwise inherits the development datasource.
-- **Frontend from `frontend/`.** Use `npm ci` when dependencies need installation, `npm run dev` for development, `npm run build` for production output, and `npm run lint` for lint. There was no automated frontend test script at baseline.
-- Use isolated data for manual verification. Preserve the existing file-backed inventory database and review schema and migration implications before changing it.
+- H2 for local development and testing
+- REST
+- Swagger/OpenAPI
 
-### Latest available results
+### Development tools
 
-| Check | Result |
-| --- | --- |
-| Backend automated tests | 4 passed, 0 failed on 2026-12-07. The startup test and three regression tests used disposable in-memory H2. |
-| Backend Maven package | The standard wrapper `clean package` build passed on 2026-12-07 and produced an executable JAR. Missing Maven plugin files were fetched without changes to `pom.xml`. |
-| Frontend build | Passed at baseline. |
-| Frontend lint | Baseline reported 4 errors and 5 warnings. Resolution remains open. |
-| Manual verification | The owner previously reported a manual check of the record-ID change. Detailed results were not recorded. |
+- IntelliJ IDEA
+- VS Code
+- Git
+- GitHub
 
-Backend results are supported by local test reports and the retained build artifact. Application checks were not rerun as part of this documentation update.
+## 3. Architecture
 
-## Recent completed work and Git history
+Backend:
 
-As of 2026-12-10, local `main` and the locally recorded `origin/main` both point to `a9cb966`. The server-generated record ID implementation and development workflow are committed. This status is based on local references.
+Controllers handle HTTP requests, services manage business logic and transactions, repositories manage persistence, entities represent database records and DTOs define API input.
 
-| Commit | Milestone |
-| --- | --- |
-| `a9cb966` | Establish the learning-first AI development workflow and project documentation. |
-| `d82d51d` | Generate record IDs on inventory creation. Regression tests verify that original records stay intact, new records receive distinct IDs, and a stock movement adds one history entry and applies the quantity once. |
-| `573e29d` | Exclude local H2 database files from Git. |
-| `ec7da62` | Skip existing and repeated SKUs during CSV item import. |
-| `dcb3ada` | Consolidate item CSV exports. |
-| `1642f4b` | Improve inventory audit messages. |
-| `c59099a` | Improve Recent Activity list readability. |
-| `02f34a4` | Introduce toast notifications. |
-| `416e7ee` | Fix View History navigation. |
+Frontend:
 
-## Roadmap
+React function components, hooks, API modules, routing and reusable UI components.
+
+Development principles and workflow are documented in DEVELOPMENT_GUIDE.md.
+
+## 4. Implemented functionality
+
+### Authentication and authorization
+
+- First-administrator setup.
+- Token-based login and logout.
+- Session restoration.
+- Role-based permissions: ADMIN, MANAGER and WORKER.
+- User management and role changes.
+- Guards against self-deletion and removal of the final administrator.
+
+### Inventory management
+
+- Item and location management.
+- SKU validation.
+- Low-stock indicators.
+- Per-location inventory balances.
+- Stock receipts, issues and adjustments.
+- Stock transfers.
+- Transactional stock operations.
+- Stock movement and transfer history.
+
+### User interface
+
+- Dashboard and recent activity.
+- Search, filtering, sorting and pagination.
+- Item-specific movement history.
+- Loading states and toast notifications.
+- React Router navigation.
+
+### Data management
+
+- CSV item import with duplicate SKU handling.
+- CSV exports for items, low stock, movements, transfers, balances and audit logs.
+- Audit logging.
+- Server-generated record IDs for item, location and stock movement creation.
+
+### Backend infrastructure
+
+- Swagger/OpenAPI documentation.
+- Health endpoint.
+- Global exception handling.
+- Development and production profiles.
+- Server-side pagination endpoints.
+- Initial automated integration and regression tests.
+
+Runtime verification limitations remain documented below.
+
+## 5. Run and verify
+
+### Backend
+
+Working directory: backend/
+
+Development:
+
+    .\mvnw.cmd spring-boot:run
+
+Automated tests:
+
+    .\mvnw.cmd test
+
+Build:
+
+    .\mvnw.cmd clean package
+
+Use the appropriate application profile and disposable in-memory H2 for automated testing.
+
+### Frontend
+
+Working directory: frontend/
+
+Install dependencies when necessary:
+
+    npm ci
+
+Development:
+
+    npm run dev
+
+Production build:
+
+    npm run build
+
+Lint:
+
+    npm run lint
+
+No automated frontend test script was configured at baseline.
+
+### Data safety
+
+Preserve the existing file-backed inventory database. Use isolated data for manual verification and automated tests.
+
+Discuss schema changes and migrations before implementation.
+
+## 6. Development roadmap
 
 ### Phase 0 — Establish a baseline
 
 - [x] Initial project analysis
 - [x] Establish build and testing baseline
 - [x] Resolve Maven tooling issues
-- [x] Establish learning-first AI development workflow
+- [x] Establish learning-first development workflow
 
 ### Phase 1 — Data integrity
 
@@ -125,12 +217,136 @@ As of 2026-12-10, local `main` and the locally recorded `origin/main` both point
 - [ ] Verify release readiness
 - [ ] Release SyncERPal v1.0.0
 
-**Next recommended assignment.** Investigate concurrent stock modifications in manual or assisted mode. Add regression tests alongside individual fixes.
+## 7. Current major assignment
 
-## Deferred or optional
+- Phase: Phase 1 — Data integrity
+- Assignment: Protect concurrent stock modifications
+- Priority: Critical
+- Status: In progress
+- Recommended reasoning effort: GPT-6.2 Sol High
 
-Server-side pagination in the frontend, a PostgreSQL migration, and a public demo can be evaluated when scale or deployment needs justify them. Advanced reporting, additional ERP modules or roles, and major architectural restructuring remain outside the v1.0.0 scope.
+### Objective
 
-## Status maintenance
+Prevent concurrent inventory operations from causing lost updates, inconsistent quantities, duplicate balances or invalid references to deleted records.
 
-Update this file after authorized assignments. Record Git references and actual outcomes, distinguishing implemented, automatically tested, manually verified, committed, and pushed work. Remove obsolete entries and keep sensitive details private.
+Protect stored quantities against integer overflow.
+
+### Implementation progress
+
+- [x] Increment 1: Add pessimistic locking queries
+- [x] Increment 2: Expose locking queries through repository wrappers
+- [x] Increment 3: Protect stock movement transactions
+- [x] Increment 4: Protect stock transfers using consistent lock ordering
+- [x] Increment 5: Protect item and location edits and deletions
+- [ ] Increment 6: Confirm integer overflow protection
+- [ ] Increment 7: Implement concurrent inventory integration tests
+- [ ] Increment 8: Final verification and commit
+
+The checked increments are based on previously reported local implementation and source reviews. They have not been independently verified against pushed code.
+
+### Important implementation decisions
+
+- Use pessimistic write locking.
+- Acquire the item lock before affected location locks.
+- Acquire multiple location locks in ascending ID order.
+- Hold locks throughout the relevant transaction.
+- Protect catalog operations with the corresponding locks.
+- Perform quantity arithmetic using long before validating the Integer range.
+- Defer database uniqueness constraints to a separate assignment.
+
+### Acceptance criteria
+
+- Concurrent stock receipts preserve both quantity changes.
+- First-time balance creation does not produce duplicate balances.
+- Item totals equal the sum of location balances.
+- Concurrent withdrawals cannot produce negative stock.
+- Concurrent transfers preserve inventory consistency.
+- Item and location edits do not overwrite concurrent stock changes.
+- Deletion cannot leave orphaned history or balances.
+- Failed transactions roll back stock and audit changes.
+- Out-of-range quantities are rejected.
+- Relevant automated tests pass using disposable H2.
+- Existing functionality remains intact.
+
+### Verification status
+
+- Automated tests: Pending.
+- Backend build: Pending for this assignment.
+- Manual verification: Pending.
+- Git commit: Not confirmed.
+- Push: Not confirmed.
+
+### Next implementation step
+
+Confirm increment 6 and begin increment 7: concurrent inventory integration tests.
+
+## 8. Latest available verification results
+
+| Check | Result |
+|---|---|
+| Backend automated tests | 4 passed, 0 failed on 2026-12-07 |
+| Backend Maven package | Passed on 2026-12-07 |
+| Frontend build | Passed at baseline |
+| Frontend lint | 4 errors and 5 warnings at baseline |
+| Frontend automated tests | Not configured at baseline |
+| Record ID manual verification | Previously reported; detailed results not recorded |
+| Concurrency verification | Pending |
+
+Historical test and build results are reported results, not newly executed checks.
+
+## 9. Recent completed work
+
+| Commit | Outcome |
+|---|---|
+| 1cb62ed | Reconcile project status and roadmap |
+| a9cb966 | Establish development workflow and documentation |
+| d82d51d | Generate record IDs on inventory creation |
+| 573e29d | Exclude local H2 database files from Git |
+| ec7da62 | Skip existing and repeated SKUs during CSV item import |
+| dcb3ada | Consolidate item CSV exports |
+| 1642f4b | Improve inventory audit messages |
+| c59099a | Improve Recent Activity readability |
+| 02f34a4 | Introduce toast notifications |
+| 416e7ee | Fix View History navigation |
+
+Latest inspected GitHub commit: 1cb62ed.
+
+## 10. Known issues and deferred work
+
+- Concurrency protection requires automated verification.
+- Database uniqueness constraints remain outstanding.
+- Frontend lint errors and warnings remain outstanding.
+- Additional integration and regression tests are required.
+- Remaining security and UX improvements are recorded in the roadmap.
+- Root README and portfolio documentation are incomplete.
+
+Optional or deferred:
+
+- Frontend integration with server-side pagination.
+- PostgreSQL migration.
+- Public demo deployment.
+- Advanced reporting.
+- Additional ERP modules and roles.
+- Major architectural restructuring.
+
+Avoid expanding v1.0.0 scope without a compelling reason.
+
+## 11. Status maintenance
+
+Update this file after significant development work and at the completion of every major assignment.
+
+Record:
+
+- Completed work.
+- Important implementation decisions.
+- Actual build and test results.
+- Manual verification results.
+- Known remaining issues.
+- Git references when available.
+- Next recommended assignment.
+
+Distinguish implemented, automatically tested, manually verified, committed and pushed work.
+
+Do not mark unverified work as completed.
+
+When completing a major assignment, notify the developer to start a fresh ChatGPT conversation within the SyncERPal project.

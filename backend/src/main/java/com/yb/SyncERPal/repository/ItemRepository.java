@@ -24,6 +24,10 @@ public class ItemRepository {
         return itemJpaRepository.findById(id).orElse(null);
     }
 
+    public Item findItemForUpdate(Long id) {
+        return itemJpaRepository.findItemByIdForUpdate(id).orElse(null);
+    }
+
     public Item save(Item item) {
         return itemJpaRepository.save(item);
     }

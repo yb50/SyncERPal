@@ -32,6 +32,10 @@ public class InventoryLocationRepository {
         return inventoryLocationJpaRepository.findById(id).orElse(null);
     }
 
+    public InventoryLocation findByIdForUpdate(Long id) {
+        return inventoryLocationJpaRepository.findLocationByIdForUpdate(id).orElse(null);
+    }
+
     public void delete(InventoryLocation inventoryLocation) {
         inventoryLocationJpaRepository.delete(inventoryLocation);
     }

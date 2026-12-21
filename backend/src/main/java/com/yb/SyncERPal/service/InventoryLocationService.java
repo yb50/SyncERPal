@@ -12,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -87,6 +88,7 @@ public class InventoryLocationService {
         return savedLocation;
     }
 
+    @Transactional
     public InventoryLocation updateLocation(
             Long id,
             InventoryLocation inventoryLocation,
@@ -96,7 +98,7 @@ public class InventoryLocationService {
 
         validateLocation(inventoryLocation);
 
-        InventoryLocation existingLocation = inventoryLocationRepository.findById(id);
+        InventoryLocation existingLocation = inventoryLocationRepository.findByIdForUpdate(id);
 
         if (existingLocation == null) {
             return null;
@@ -134,10 +136,11 @@ public class InventoryLocationService {
         return updatedLocation;
     }
 
+    @Transactional
     public InventoryLocation deleteLocation(Long id, String performedBy) {
         appUserService.requireManagerOrAdmin(performedBy);
 
-        InventoryLocation existingLocation = inventoryLocationRepository.findById(id);
+        InventoryLocation existingLocation = inventoryLocationRepository.findByIdForUpdate(id);
 
         if (existingLocation == null) {
             return null;

@@ -116,17 +116,14 @@ public class ItemService {
         return savedItem;
     }
 
-    public Item updateItem(Long id, Item item) {
-        return updateItem(id, item, "system");
-    }
-
+    @Transactional
     public Item updateItem(Long id, Item item, String performedBy)
     {
         appUserService.requireManagerOrAdmin(performedBy);
 
         validateItem(item);
 
-        Item existingItem = itemRepository.findItem(id);
+        Item existingItem = itemRepository.findItemForUpdate(id);
 
         if (existingItem == null) {
             return null;
@@ -158,14 +155,11 @@ public class ItemService {
         return updatedItem;
     }
 
-    public Item deleteItem(Long id) {
-        return deleteItem(id, "system");
-    }
-
+    @Transactional
     public Item deleteItem(Long id, String performedBy) {
         appUserService.requireManagerOrAdmin(performedBy);
 
-        Item existingItem = itemRepository.findItem(id);
+        Item existingItem = itemRepository.findItemForUpdate(id);
 
         if (existingItem == null) {
             return null;

@@ -75,21 +75,26 @@ public class StockTransferService {
 
         validateTransferRequest(request);
 
-        Item item = itemRepository.findItem(request.getItemId());
+        Item item = itemRepository.findItemForUpdate(request.getItemId());
 
         if (item == null) {
             throw new IllegalArgumentException("Item does not exist.");
         }
 
-        InventoryLocation fromLocation =
-                inventoryLocationRepository.findById(request.getFromLocationId());
+        InventoryLocation fromLocation;
+        InventoryLocation toLocation;
+
+        if (request.getFromLocationId() < request.getToLocationId()) {
+            fromLocation = inventoryLocationRepository.findByIdForUpdate(request.getFromLocationId());
+            toLocation = inventoryLocationRepository.findByIdForUpdate(request.getToLocationId());
+        } else {
+            toLocation = inventoryLocationRepository.findByIdForUpdate(request.getToLocationId());
+            fromLocation = inventoryLocationRepository.findByIdForUpdate(request.getFromLocationId());
+        }
 
         if (fromLocation == null) {
             throw new IllegalArgumentException("Source location does not exist.");
         }
-
-        InventoryLocation toLocation =
-                inventoryLocationRepository.findById(request.getToLocationId());
 
         if (toLocation == null) {
             throw new IllegalArgumentException("Destination location does not exist.");

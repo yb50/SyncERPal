@@ -57,10 +57,17 @@ public class InventoryBalanceService {
     }
 
     public Integer getTotalQuantityForItem(Long itemId) {
-        return inventoryBalanceRepository.findByItemId(itemId)
+        long totalQuantity = inventoryBalanceRepository.findByItemId(itemId)
                 .stream()
-                .mapToInt(InventoryBalance::getQuantity)
+                .mapToLong(InventoryBalance::getQuantity)
                 .sum();
+
+        if (totalQuantity < 0 || totalQuantity > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(
+                    "Total item quantity is outside the allowed range.");
+        }
+
+        return (int) totalQuantity;
     }
 
     public String exportInventoryBalancesAsCsv() {

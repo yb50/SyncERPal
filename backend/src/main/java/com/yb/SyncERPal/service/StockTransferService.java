@@ -112,24 +112,29 @@ public class StockTransferService {
                         request.getToLocationId()
                 );
 
-        int newFromQuantity = fromBalance.getQuantity() - request.getQuantity();
+        long transferQuantity = request.getQuantity();
+        long newFromQuantity = fromBalance.getQuantity() - transferQuantity;
 
         if (newFromQuantity < 0) {
             throw new IllegalArgumentException("Source location quantity cannot go below 0.");
         }
 
-        int newToQuantity = toBalance.getQuantity() + request.getQuantity();
+        long newToQuantity = toBalance.getQuantity() + transferQuantity;
+
+        if (newToQuantity < 0 || newToQuantity > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Destination location quantity is outside the allowed range.");
+        }
 
         inventoryBalanceService.updateBalance(
                 request.getItemId(),
                 request.getFromLocationId(),
-                newFromQuantity
+                (int) newFromQuantity
         );
 
         inventoryBalanceService.updateBalance(
                 request.getItemId(),
                 request.getToLocationId(),
-                newToQuantity
+                (int) newToQuantity
         );
 
         Integer newTotalItemQuantity =

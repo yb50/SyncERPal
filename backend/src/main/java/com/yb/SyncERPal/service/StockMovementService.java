@@ -93,24 +93,30 @@ public class StockMovementService {
                         stockMovement.getLocationId()
                 );
 
-        Integer newLocationQuantity = inventoryBalance.getQuantity();
+        long currentQuantity = inventoryBalance.getQuantity();
+        long movementQuantity = stockMovement.getQuantity();
+        long newLocationQuantity = currentQuantity;
 
         if (stockMovement.getType() == StockMovementType.IN) {
-            newLocationQuantity = inventoryBalance.getQuantity() + stockMovement.getQuantity();
+            newLocationQuantity = currentQuantity + movementQuantity;
         } else if (stockMovement.getType() == StockMovementType.OUT) {
-            newLocationQuantity = inventoryBalance.getQuantity() - stockMovement.getQuantity();
+            newLocationQuantity = currentQuantity - movementQuantity;
         } else if (stockMovement.getType() == StockMovementType.ADJUSTMENT) {
-            newLocationQuantity = stockMovement.getQuantity();
+            newLocationQuantity = movementQuantity;
         }
 
         if (newLocationQuantity < 0) {
             throw new IllegalArgumentException("Location quantity cannot go below 0.");
         }
 
+        if (newLocationQuantity > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Location quantity exceeds the maximum allowed value.");
+        }
+
         inventoryBalanceService.updateBalance(
                 stockMovement.getItemId(),
                 stockMovement.getLocationId(),
-                newLocationQuantity
+                (int) newLocationQuantity
         );
 
         Integer newTotalItemQuantity =

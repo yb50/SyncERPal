@@ -154,4 +154,82 @@ class InventoryConcurrencyTests {
             executor.shutdownNow();
         }
     }
+
+    @RepeatedTest(5)
+    void concurrentReceiptsAtDifferentLocationsPreserveTotalStock()
+            throws Exception {
+
+        InventoryLocation secondLocation = new InventoryLocation(
+                "WH-" + UUID.randomUUID(),
+                "Second test warehouse"
+        );
+
+        Long secondLocationId = inventoryLocationService
+                .createLocation(secondLocation, username)
+                .getId();
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+
+        try {
+            Future<StockMovement> firstReceipt = executor.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+
+                return createMovement(
+                        itemId,
+                        locationId,
+                        StockMovementType.IN,
+                        5
+                );
+            });
+
+            Future<StockMovement> secondReceipt = executor.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+
+                return createMovement(
+                        itemId,
+                        secondLocationId,
+                        StockMovementType.IN,
+                        7
+                );
+            });
+
+            StockMovement first = firstReceipt.get(20, TimeUnit.SECONDS);
+            StockMovement second = secondReceipt.get(20, TimeUnit.SECONDS);
+
+            List<InventoryBalance> balances =
+                    inventoryBalanceRepository.findByItemId(itemId);
+
+            assertEquals(2, balances.size());
+
+            InventoryBalance firstBalance =
+                    inventoryBalanceRepository.findByItemIdAndLocationId(
+                            itemId, locationId
+                    );
+
+            InventoryBalance secondBalance =
+                    inventoryBalanceRepository.findByItemIdAndLocationId(
+                            itemId, secondLocationId
+                    );
+
+            assertNotNull(firstBalance);
+            assertNotNull(secondBalance);
+
+            assertEquals(5, firstBalance.getQuantity());
+            assertEquals(7, secondBalance.getQuantity());
+            assertEquals(12, itemService.getItem(itemId).getQuantity());
+
+            assertEquals(
+                    2,
+                    stockMovementService
+                            .getStockMovementsByItemId(itemId)
+                            .size()
+            );
+
+            assertNotEquals(first.getId(), second.getId());
+
+        } finally {
+            executor.shutdownNow();
+        }
+    }
 }

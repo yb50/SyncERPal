@@ -44,6 +44,9 @@ class InventoryConcurrencyTests {
     @Autowired
     private InventoryBalanceRepository inventoryBalanceRepository;
 
+    @Autowired
+    private AuditLogService auditLogService;
+
     private final String username = "concurrency-admin";
 
     private Long itemId;
@@ -227,6 +230,78 @@ class InventoryConcurrencyTests {
             );
 
             assertNotEquals(first.getId(), second.getId());
+
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @RepeatedTest(5)
+    void concurrentWithdrawalsCannotProduceNegativeStock()
+            throws Exception {
+
+        createMovement(itemId, locationId, StockMovementType.IN, 10);
+
+        int auditLogCountBefore = auditLogService.getAllAuditLogs().size();
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+
+        try {
+            Callable<Boolean> withdrawal = () -> {
+                barrier.await(5, TimeUnit.SECONDS);
+
+                try {
+                    createMovement(
+                            itemId,
+                            locationId,
+                            StockMovementType.OUT,
+                            7
+                    );
+
+                    return true;
+
+                } catch (IllegalArgumentException e) {
+                    assertEquals(
+                            "Location quantity cannot go below 0.",
+                            e.getMessage()
+                    );
+
+                    return false;
+                }
+            };
+
+            Future<Boolean> firstWithdrawal = executor.submit(withdrawal);
+            Future<Boolean> secondWithdrawal = executor.submit(withdrawal);
+
+            boolean firstSucceeded =
+                    firstWithdrawal.get(20, TimeUnit.SECONDS);
+
+            boolean secondSucceeded =
+                    secondWithdrawal.get(20, TimeUnit.SECONDS);
+
+            assertTrue(firstSucceeded != secondSucceeded);
+
+            InventoryBalance balance =
+                    inventoryBalanceRepository.findByItemIdAndLocationId(
+                            itemId, locationId
+                    );
+
+            assertNotNull(balance);
+            assertEquals(3, balance.getQuantity());
+            assertEquals(3, itemService.getItem(itemId).getQuantity());
+
+            assertEquals(
+                    2,
+                    stockMovementService
+                            .getStockMovementsByItemId(itemId)
+                            .size()
+            );
+
+            assertEquals(
+                    auditLogCountBefore + 1,
+                    auditLogService.getAllAuditLogs().size()
+            );
 
         } finally {
             executor.shutdownNow();

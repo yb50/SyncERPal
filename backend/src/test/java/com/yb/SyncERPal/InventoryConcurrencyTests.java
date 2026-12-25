@@ -1,6 +1,7 @@
 package com.yb.SyncERPal;
 
 import com.yb.SyncERPal.model.*;
+import com.yb.SyncERPal.repository.InventoryLocationRepository;
 import com.yb.SyncERPal.repository.InventoryBalanceRepository;
 import com.yb.SyncERPal.service.*;
 
@@ -43,6 +44,9 @@ class InventoryConcurrencyTests {
 
     @Autowired
     private StockTransferService stockTransferService;
+
+    @Autowired
+    private InventoryLocationRepository inventoryLocationRepository;
 
     @Autowired
     private InventoryBalanceRepository inventoryBalanceRepository;
@@ -471,5 +475,199 @@ class InventoryConcurrencyTests {
 
         assertEquals(10, itemService.getItem(itemId).getQuantity());
         assertEquals(8, itemService.getItem(secondItemId).getQuantity());
+    }
+
+    private void executeConcurrentActions(
+            Runnable firstAction,
+            Runnable secondAction
+    ) throws Exception {
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+
+        try {
+            Future<?> first = executor.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+
+                firstAction.run();
+
+                return null;
+            });
+
+            Future<?> second = executor.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+
+                secondAction.run();
+
+                return null;
+            });
+
+            first.get(20, TimeUnit.SECONDS);
+            second.get(20, TimeUnit.SECONDS);
+
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private void assertReceiptSucceeded() {
+        assertBalance(itemId, locationId, 5);
+
+        assertEquals(5, itemService.getItem(itemId).getQuantity());
+        assertEquals(1, inventoryBalanceRepository.findByItemId(itemId).size());
+
+        assertEquals(
+                1,
+                stockMovementService
+                        .getStockMovementsByItemId(itemId)
+                        .size()
+        );
+    }
+
+    private void assertNoReceipt() {
+        assertTrue(
+                inventoryBalanceRepository.findByItemId(itemId).isEmpty()
+        );
+
+        assertTrue(
+                stockMovementService
+                        .getStockMovementsByItemId(itemId)
+                        .isEmpty()
+        );
+    }
+
+    private void receiveOrRejectIfDeleted(String expectedMessage) {
+        try {
+            createMovement(itemId, locationId, StockMovementType.IN, 5);
+
+        } catch (IllegalArgumentException e) {
+            assertEquals(expectedMessage, e.getMessage());
+        }
+    }
+
+    @RepeatedTest(5)
+    void concurrentItemEditPreservesStock() throws Exception {
+
+        Item editedItem = itemService.getItem(itemId);
+
+        editedItem.setName("Updated item");
+        editedItem.setLowStockThreshold(2);
+
+        executeConcurrentActions(
+                () -> assertNotNull(
+                        itemService.updateItem(itemId, editedItem, username)
+                ),
+                () -> createMovement(
+                        itemId, locationId, StockMovementType.IN, 5
+                )
+        );
+
+        Item savedItem = itemService.getItem(itemId);
+
+        assertEquals("Updated item", savedItem.getName());
+        assertEquals(2, savedItem.getLowStockThreshold());
+
+        assertReceiptSucceeded();
+    }
+
+    @RepeatedTest(5)
+    void concurrentLocationEditPreservesStock() throws Exception {
+
+        InventoryLocation editedLocation =
+                inventoryLocationRepository.findById(locationId);
+
+        editedLocation.setName("Updated warehouse");
+
+        executeConcurrentActions(
+                () -> assertNotNull(
+                        inventoryLocationService.updateLocation(
+                                locationId, editedLocation, username
+                        )
+                ),
+                () -> createMovement(
+                        itemId, locationId, StockMovementType.IN, 5
+                )
+        );
+
+        InventoryLocation savedLocation =
+                inventoryLocationRepository.findById(locationId);
+
+        assertEquals("Updated warehouse", savedLocation.getName());
+
+        assertReceiptSucceeded();
+    }
+
+    @RepeatedTest(5)
+    void concurrentItemDeletionPreventsOrphans() throws Exception {
+
+        int auditLogCountBefore =
+                auditLogService.getAllAuditLogs().size();
+
+        executeConcurrentActions(
+                () -> {
+                    try {
+                        assertNotNull(
+                                itemService.deleteItem(itemId, username)
+                        );
+
+                    } catch (IllegalStateException e) {
+                        assertEquals(
+                                "Cannot delete item with stock movement history.",
+                                e.getMessage()
+                        );
+                    }
+                },
+                () -> receiveOrRejectIfDeleted("Item does not exist.")
+        );
+
+        if (itemService.getItem(itemId) == null) {
+            assertNoReceipt();
+        } else {
+            assertReceiptSucceeded();
+        }
+
+        assertEquals(
+                auditLogCountBefore + 1,
+                auditLogService.getAllAuditLogs().size()
+        );
+    }
+
+    @RepeatedTest(5)
+    void concurrentLocationDeletionPreventsOrphans() throws Exception {
+
+        int auditLogCountBefore =
+                auditLogService.getAllAuditLogs().size();
+
+        executeConcurrentActions(
+                () -> {
+                    try {
+                        assertNotNull(
+                                inventoryLocationService.deleteLocation(
+                                        locationId, username
+                                )
+                        );
+
+                    } catch (IllegalStateException e) {
+                        assertEquals(
+                                "Cannot delete location with inventory balances.",
+                                e.getMessage()
+                        );
+                    }
+                },
+                () -> receiveOrRejectIfDeleted("Location does not exist.")
+        );
+
+        if (inventoryLocationRepository.findById(locationId) == null) {
+            assertNoReceipt();
+
+            assertEquals(0, itemService.getItem(itemId).getQuantity());
+        } else {
+            assertReceiptSucceeded();
+        }
+
+        assertEquals(
+                auditLogCountBefore + 1,
+                auditLogService.getAllAuditLogs().size()
+        );
     }
 }

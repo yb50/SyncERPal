@@ -9,6 +9,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -50,6 +53,9 @@ class InventoryConcurrencyTests {
 
     @Autowired
     private InventoryBalanceRepository inventoryBalanceRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private AuditLogService auditLogService;
@@ -667,6 +673,193 @@ class InventoryConcurrencyTests {
 
         assertEquals(
                 auditLogCountBefore + 1,
+                auditLogService.getAllAuditLogs().size()
+        );
+    }
+
+    private Long createSecondLocation() {
+        InventoryLocation secondLocation = new InventoryLocation(
+                "WH-" + UUID.randomUUID(),
+                "Second test warehouse"
+        );
+
+        return inventoryLocationService
+                .createLocation(secondLocation, username)
+                .getId();
+    }
+
+    @Test
+    void locationQuantityOverflowIsRejected() {
+
+        createMovement(
+                itemId, locationId,
+                StockMovementType.IN, Integer.MAX_VALUE
+        );
+
+        int auditLogCountBefore =
+                auditLogService.getAllAuditLogs().size();
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> createMovement(
+                        itemId, locationId, StockMovementType.IN, 1
+                )
+        );
+
+        assertEquals(
+                "Location quantity exceeds the maximum allowed value.",
+                exception.getMessage()
+        );
+
+        assertBalance(itemId, locationId, Integer.MAX_VALUE);
+
+        assertEquals(
+                Integer.MAX_VALUE,
+                itemService.getItem(itemId).getQuantity()
+        );
+
+        assertEquals(
+                1,
+                stockMovementService.getStockMovementsByItemId(itemId).size()
+        );
+
+        assertEquals(
+                auditLogCountBefore,
+                auditLogService.getAllAuditLogs().size()
+        );
+    }
+
+    @Test
+    void totalQuantityOverflowRollsBackNewBalance() {
+
+        Long secondLocationId = createSecondLocation();
+
+        createMovement(
+                itemId, locationId,
+                StockMovementType.IN, Integer.MAX_VALUE
+        );
+
+        int auditLogCountBefore =
+                auditLogService.getAllAuditLogs().size();
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> createMovement(
+                        itemId, secondLocationId, StockMovementType.IN, 1
+                )
+        );
+
+        assertEquals(
+                "Total item quantity is outside the allowed range.",
+                exception.getMessage()
+        );
+
+        assertBalance(itemId, locationId, Integer.MAX_VALUE);
+
+        assertNull(
+                inventoryBalanceRepository.findByItemIdAndLocationId(
+                        itemId, secondLocationId
+                )
+        );
+
+        assertEquals(
+                Integer.MAX_VALUE,
+                itemService.getItem(itemId).getQuantity()
+        );
+
+        assertEquals(
+                1,
+                stockMovementService.getStockMovementsByItemId(itemId).size()
+        );
+
+        assertEquals(
+                auditLogCountBefore,
+                auditLogService.getAllAuditLogs().size()
+        );
+    }
+
+    @Test
+    void failedTransferRollsBackNewDestinationBalance() {
+
+        Long secondLocationId = createSecondLocation();
+
+        createMovement(itemId, locationId, StockMovementType.IN, 5);
+
+        int transferCountBefore =
+                stockTransferService.getAllStockTransfers().size();
+
+        int auditLogCountBefore =
+                auditLogService.getAllAuditLogs().size();
+
+        StockTransferRequest request = createTransferRequest(
+                itemId, locationId, secondLocationId, 7
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> stockTransferService.transferStock(request, username)
+        );
+
+        assertEquals(
+                "Source location quantity cannot go below 0.",
+                exception.getMessage()
+        );
+
+        assertBalance(itemId, locationId, 5);
+
+        assertNull(
+                inventoryBalanceRepository.findByItemIdAndLocationId(
+                        itemId, secondLocationId
+                )
+        );
+
+        assertEquals(5, itemService.getItem(itemId).getQuantity());
+
+        assertEquals(
+                transferCountBefore,
+                stockTransferService.getAllStockTransfers().size()
+        );
+
+        assertEquals(
+                auditLogCountBefore,
+                auditLogService.getAllAuditLogs().size()
+        );
+    }
+
+    @Test
+    void stockMovementAndAuditRollBackTogether() {
+
+        int auditLogCountBefore =
+                auditLogService.getAllAuditLogs().size();
+
+        TransactionTemplate transaction =
+                new TransactionTemplate(transactionManager);
+
+        transaction.executeWithoutResult(status -> {
+
+            createMovement(
+                    itemId, locationId, StockMovementType.IN, 5
+            );
+
+            assertEquals(
+                    1,
+                    stockMovementService.getStockMovementsByItemId(itemId).size()
+            );
+
+            assertEquals(
+                    auditLogCountBefore + 1,
+                    auditLogService.getAllAuditLogs().size()
+            );
+
+            status.setRollbackOnly();
+        });
+
+        assertNoReceipt();
+
+        assertEquals(0, itemService.getItem(itemId).getQuantity());
+
+        assertEquals(
+                auditLogCountBefore,
                 auditLogService.getAllAuditLogs().size()
         );
     }

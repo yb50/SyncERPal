@@ -161,7 +161,7 @@ Discuss schema changes and migrations before implementation.
 ### Phase 1 — Data integrity
 
 - [x] Prevent client-controlled record IDs
-- [ ] Protect against concurrent stock modifications
+- [x] Protect against concurrent stock modifications
 - [ ] Add database uniqueness constraints
 - [ ] Ensure catalog, user and audit operations are atomic
 - [ ] Allow stock adjustments to zero
@@ -220,77 +220,33 @@ Discuss schema changes and migrations before implementation.
 ## 7. Current major assignment
 
 - Phase: Phase 1 — Data integrity
-- Assignment: Protect concurrent stock modifications
+- Assignment: Add database uniqueness constraints
 - Priority: Critical
-- Status: In progress
-- Recommended reasoning effort: GPT-6.2 Sol High
+- Status: Not started
+- Recommended reasoning effort: GPT-6.2 Sol Medium
 
 ### Objective
 
-Prevent concurrent inventory operations from causing lost updates, inconsistent quantities, duplicate balances or invalid references to deleted records.
-
-Protect stored quantities against integer overflow.
-
-### Implementation progress
-
-- [x] Increment 1: Add pessimistic locking queries
-- [x] Increment 2: Expose locking queries through repository wrappers
-- [x] Increment 3: Protect stock movement transactions
-- [x] Increment 4: Protect stock transfers using consistent lock ordering
-- [x] Increment 5: Protect item and location edits and deletions
-- [ ] Increment 6: Confirm integer overflow protection
-- [ ] Increment 7: Implement concurrent inventory integration tests
-- [ ] Increment 8: Final verification and commit
-
-The checked increments are based on previously reported local implementation and source reviews. They have not been independently verified against pushed code.
-
-### Important implementation decisions
-
-- Use pessimistic write locking.
-- Acquire the item lock before affected location locks.
-- Acquire multiple location locks in ascending ID order.
-- Hold locks throughout the relevant transaction.
-- Protect catalog operations with the corresponding locks.
-- Perform quantity arithmetic using long before validating the Integer range.
-- Defer database uniqueness constraints to a separate assignment.
-
-### Acceptance criteria
-
-- Concurrent stock receipts preserve both quantity changes.
-- First-time balance creation does not produce duplicate balances.
-- Item totals equal the sum of location balances.
-- Concurrent withdrawals cannot produce negative stock.
-- Concurrent transfers preserve inventory consistency.
-- Item and location edits do not overwrite concurrent stock changes.
-- Deletion cannot leave orphaned history or balances.
-- Failed transactions roll back stock and audit changes.
-- Out-of-range quantities are rejected.
-- Relevant automated tests pass using disposable H2.
-- Existing functionality remains intact.
-
-### Verification status
-
-- Automated tests: Pending.
-- Backend build: Pending for this assignment.
-- Manual verification: Pending.
-- Git commit: Not confirmed.
-- Push: Not confirmed.
+Enforce business-level uniqueness requirements at the
+database level, complementing application-level
+validation and concurrency protection.
 
 ### Next implementation step
 
-Confirm increment 6 and begin increment 7: concurrent inventory integration tests.
+Review existing entity mappings, uniqueness requirements
+and database schema before proposing changes.
 
 ## 8. Latest available verification results
 
 | Check | Result |
 |---|---|
-| Backend automated tests | 4 passed, 0 failed on 2026-12-07 |
-| Backend Maven package | Passed on 2026-12-07 |
 | Frontend build | Passed at baseline |
 | Frontend lint | 4 errors and 5 warnings at baseline |
 | Frontend automated tests | Not configured at baseline |
 | Record ID manual verification | Previously reported; detailed results not recorded |
-| Concurrency verification | Pending |
+| Backend automated tests | 53 passed, 0 failed |
+| Backend Maven package | Passed |
+| Concurrency verification | Passed |
 
 Historical test and build results are reported results, not newly executed checks.
 
@@ -298,6 +254,10 @@ Historical test and build results are reported results, not newly executed check
 
 | Commit | Outcome |
 |---|---|
+| 6db00a9 | Isolate application context test database |
+| 853a0ce | Verify overflow protection and rollback |
+| 7d10102 | Verify concurrent catalog changes |
+| 9f422e8 | Verify concurrent stock transfers |
 | 1cb62ed | Reconcile project status and roadmap |
 | a9cb966 | Establish development workflow and documentation |
 | d82d51d | Generate record IDs on inventory creation |
@@ -309,11 +269,10 @@ Historical test and build results are reported results, not newly executed check
 | 02f34a4 | Introduce toast notifications |
 | 416e7ee | Fix View History navigation |
 
-Latest inspected GitHub commit: 1cb62ed.
+Latest inspected GitHub commit: 6db00a9.
 
 ## 10. Known issues and deferred work
 
-- Concurrency protection requires automated verification.
 - Database uniqueness constraints remain outstanding.
 - Frontend lint errors and warnings remain outstanding.
 - Additional integration and regression tests are required.

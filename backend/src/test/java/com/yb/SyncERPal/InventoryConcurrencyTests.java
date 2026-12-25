@@ -42,6 +42,9 @@ class InventoryConcurrencyTests {
     private StockMovementService stockMovementService;
 
     @Autowired
+    private StockTransferService stockTransferService;
+
+    @Autowired
     private InventoryBalanceRepository inventoryBalanceRepository;
 
     @Autowired
@@ -306,5 +309,167 @@ class InventoryConcurrencyTests {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    private StockTransferRequest createTransferRequest(
+            Long itemId,
+            Long fromLocationId,
+            Long toLocationId,
+            int quantity
+    ) {
+        StockTransferRequest request = new StockTransferRequest();
+
+        request.setItemId(itemId);
+        request.setFromLocationId(fromLocationId);
+        request.setToLocationId(toLocationId);
+        request.setQuantity(quantity);
+
+        return request;
+    }
+
+    private void executeConcurrentTransfers(
+            StockTransferRequest firstRequest,
+            StockTransferRequest secondRequest
+    ) throws Exception {
+
+        int transferCountBefore =
+                stockTransferService.getAllStockTransfers().size();
+
+        int auditLogCountBefore =
+                auditLogService.getAllAuditLogs().size();
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+
+        try {
+            Future<StockTransfer> firstTransfer = executor.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+
+                return stockTransferService.transferStock(
+                        firstRequest, username
+                );
+            });
+
+            Future<StockTransfer> secondTransfer = executor.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+
+                return stockTransferService.transferStock(
+                        secondRequest, username
+                );
+            });
+
+            StockTransfer first = firstTransfer.get(20, TimeUnit.SECONDS);
+            StockTransfer second = secondTransfer.get(20, TimeUnit.SECONDS);
+
+            assertNotEquals(first.getId(), second.getId());
+
+            assertEquals(
+                    transferCountBefore + 2,
+                    stockTransferService.getAllStockTransfers().size()
+            );
+
+            assertEquals(
+                    auditLogCountBefore + 2,
+                    auditLogService.getAllAuditLogs().size()
+            );
+
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private void assertBalance(
+            Long itemId,
+            Long locationId,
+            int expectedQuantity
+    ) {
+        InventoryBalance balance =
+                inventoryBalanceRepository.findByItemIdAndLocationId(
+                        itemId, locationId
+                );
+
+        assertNotNull(balance);
+        assertEquals(expectedQuantity, balance.getQuantity());
+    }
+
+    @RepeatedTest(5)
+    void concurrentTransfersPreserveStock() throws Exception {
+
+        InventoryLocation secondLocation = new InventoryLocation(
+                "WH-" + UUID.randomUUID(),
+                "Second test warehouse"
+        );
+
+        Long secondLocationId = inventoryLocationService
+                .createLocation(secondLocation, username)
+                .getId();
+
+        createMovement(itemId, locationId, StockMovementType.IN, 10);
+
+        StockTransferRequest firstRequest = createTransferRequest(
+                itemId, locationId, secondLocationId, 4
+        );
+
+        StockTransferRequest secondRequest = createTransferRequest(
+                itemId, locationId, secondLocationId, 3
+        );
+
+        executeConcurrentTransfers(firstRequest, secondRequest);
+
+        assertBalance(itemId, locationId, 3);
+        assertBalance(itemId, secondLocationId, 7);
+
+        assertEquals(2, inventoryBalanceRepository.findByItemId(itemId).size());
+        assertEquals(10, itemService.getItem(itemId).getQuantity());
+    }
+
+    @RepeatedTest(5)
+    void oppositeTransfersPreserveStock() throws Exception {
+
+        InventoryLocation secondLocation = new InventoryLocation(
+                "WH-" + UUID.randomUUID(),
+                "Second test warehouse"
+        );
+
+        Long secondLocationId = inventoryLocationService
+                .createLocation(secondLocation, username)
+                .getId();
+
+        Item secondItem = new Item();
+        secondItem.setName("Second test item");
+        secondItem.setSku("TEST-" + UUID.randomUUID());
+        secondItem.setLowStockThreshold(0);
+
+        Long secondItemId = itemService
+                .createItem(secondItem, username)
+                .getId();
+
+        createMovement(itemId, locationId, StockMovementType.IN, 10);
+
+        createMovement(
+                secondItemId, secondLocationId, StockMovementType.IN, 8
+        );
+
+        StockTransferRequest firstRequest = createTransferRequest(
+                itemId, locationId, secondLocationId, 4
+        );
+
+        StockTransferRequest secondRequest = createTransferRequest(
+                secondItemId, secondLocationId, locationId, 3
+        );
+
+        executeConcurrentTransfers(firstRequest, secondRequest);
+
+        assertBalance(itemId, locationId, 6);
+        assertBalance(itemId, secondLocationId, 4);
+
+        assertBalance(secondItemId, locationId, 3);
+        assertBalance(secondItemId, secondLocationId, 5);
+
+        assertEquals(2, inventoryBalanceRepository.findByItemId(itemId).size());
+        assertEquals(2, inventoryBalanceRepository.findByItemId(secondItemId).size());
+
+        assertEquals(10, itemService.getItem(itemId).getQuantity());
+        assertEquals(8, itemService.getItem(secondItemId).getQuantity());
     }
 }

@@ -1,19 +1,24 @@
 package com.yb.SyncERPal.model;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 
 @Entity
+@Table(uniqueConstraints = {
+        @UniqueConstraint(
+                name = "uk_inventory_balance_item_location",
+                columnNames = {"item_id", "location_id"}
+        )
+})
 public class InventoryBalance {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "item_id", nullable = false)
     private Long itemId;
 
+    @Column(name = "location_id", nullable = false)
     private Long locationId;
 
     private Integer quantity;

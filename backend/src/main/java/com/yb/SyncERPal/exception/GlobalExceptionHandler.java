@@ -4,10 +4,14 @@ import com.yb.SyncERPal.model.StandardErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.sql.SQLException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -77,5 +81,43 @@ public class GlobalExceptionHandler {
                 e.getMessage(),
                 request
         );
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<StandardErrorResponse> handleDataIntegrityViolation(
+            DataIntegrityViolationException e,
+            HttpServletRequest request
+    ) {
+        if (isUniqueConstraintViolation(e)) {
+            return buildErrorResponse(
+                    HttpStatus.CONFLICT,
+                    "A record with the same unique identifier already exists.",
+                    request
+            );
+        }
+
+        return handleGenericException(e, request);
+    }
+
+    private boolean isUniqueConstraintViolation(
+            DataIntegrityViolationException e
+    ) {
+        if (e instanceof DuplicateKeyException) {
+            return true;
+        }
+
+        Throwable cause = e;
+
+        while (cause != null) {
+            if (cause instanceof SQLException sqlException) {
+                if ("23505".equals(sqlException.getSQLState())) {
+                    return true;
+                }
+            }
+
+            cause = cause.getCause();
+        }
+
+        return false;
     }
 }

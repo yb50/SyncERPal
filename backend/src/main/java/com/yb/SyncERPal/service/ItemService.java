@@ -3,6 +3,7 @@ package com.yb.SyncERPal.service;
 import com.yb.SyncERPal.model.Item;
 import com.yb.SyncERPal.model.ItemImportResult;
 import com.yb.SyncERPal.model.PageResponse;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -318,6 +319,8 @@ public class ItemService {
 
             return new ItemImportResult(importedCount, skippedCount);
 
+        } catch (DataIntegrityViolationException e) {
+            throw e;
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {

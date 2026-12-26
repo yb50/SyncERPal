@@ -12,7 +12,10 @@ public class Item {
     private Long id;
 
     private String name;
+
+    @Column(nullable = false, unique = true)
     private String sku;
+
     private Integer quantity;
     private Integer lowStockThreshold;
 

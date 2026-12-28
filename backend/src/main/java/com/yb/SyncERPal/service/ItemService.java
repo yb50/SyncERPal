@@ -82,10 +82,12 @@ public class ItemService {
         }
     }
 
+    @Transactional
     public Item createItem(Item item) {
         return createItem(item, "system");
     }
 
+    @Transactional
     public Item createItem(Item item, String performedBy) {
         appUserService.requireManagerOrAdmin(performedBy);
 

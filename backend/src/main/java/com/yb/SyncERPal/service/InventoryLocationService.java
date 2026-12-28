@@ -59,6 +59,7 @@ public class InventoryLocationService {
         return inventoryLocationRepository.findAll();
     }
 
+    @Transactional
     public InventoryLocation createLocation(InventoryLocation inventoryLocation, String performedBy) {
         appUserService.requireManagerOrAdmin(performedBy);
 

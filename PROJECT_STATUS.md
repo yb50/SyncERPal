@@ -98,6 +98,10 @@ Development principles and workflow are documented in DEVELOPMENT_GUIDE.md.
 - Development and production profiles.
 - Server-side pagination endpoints.
 - Initial automated integration and regression tests.
+- Database-level uniqueness and non-null identifier constraints.
+- Composite uniqueness constraint for inventory balances.
+- HTTP 409 handling for database uniqueness violations.
+- Manual H2 schema migration script.
 
 Runtime verification limitations remain documented below.
 
@@ -162,7 +166,7 @@ Discuss schema changes and migrations before implementation.
 
 - [x] Prevent client-controlled record IDs
 - [x] Protect against concurrent stock modifications
-- [ ] Add database uniqueness constraints
+- [x] Add database uniqueness constraints
 - [ ] Ensure catalog, user and audit operations are atomic
 - [ ] Allow stock adjustments to zero
 
@@ -220,21 +224,20 @@ Discuss schema changes and migrations before implementation.
 ## 7. Current major assignment
 
 - Phase: Phase 1 — Data integrity
-- Assignment: Add database uniqueness constraints
+- Assignment: Ensure catalog, user and audit operations are atomic
 - Priority: Critical
 - Status: Not started
-- Recommended reasoning effort: GPT-6.2 Sol Medium
+- Recommended reasoning effort: GPT-6.2 Sol High
 
 ### Objective
 
-Enforce business-level uniqueness requirements at the
-database level, complementing application-level
-validation and concurrency protection.
+Ensure related catalog, user and audit operations succeed
+or fail together within appropriate transaction boundaries.
 
 ### Next implementation step
 
-Review existing entity mappings, uniqueness requirements
-and database schema before proposing changes.
+Review existing service methods, transaction boundaries
+and audit logging for potential partial database updates.
 
 ## 8. Latest available verification results
 
@@ -247,6 +250,11 @@ and database schema before proposing changes.
 | Backend automated tests | 53 passed, 0 failed |
 | Backend Maven package | Passed |
 | Concurrency verification | Passed |
+| Backend automated tests | 62 passed, 0 failed, 0 skipped |
+| Backend Maven package | Passed (2026-12-28) |
+| Database uniqueness verification | Passed |
+| Database conflict handling tests | Passed |
+| Existing H2 database migration | Manually verified |
 
 Historical test and build results are reported results, not newly executed checks.
 
@@ -254,6 +262,12 @@ Historical test and build results are reported results, not newly executed check
 
 | Commit | Outcome |
 |---|---|
+| b634a12 | Document manual uniqueness migration |
+| e1ac7e4 | Verify database conflict handling |
+| 5e22719 | Handle database uniqueness violations |
+| ae7192d | Verify database uniqueness constraints |
+| e07591e | Enforce unique inventory balances |
+| 3584583 | Enforce unique entity identifiers |
 | 6db00a9 | Isolate application context test database |
 | 853a0ce | Verify overflow protection and rollback |
 | 7d10102 | Verify concurrent catalog changes |
@@ -273,7 +287,8 @@ Latest inspected GitHub commit: 6db00a9.
 
 ## 10. Known issues and deferred work
 
-- Database uniqueness constraints remain outstanding.
+- Existing H2 schema changes require manual migration.
+- Production database schema provisioning remains to be addressed.
 - Frontend lint errors and warnings remain outstanding.
 - Additional integration and regression tests are required.
 - Remaining security and UX improvements are recorded in the roadmap.

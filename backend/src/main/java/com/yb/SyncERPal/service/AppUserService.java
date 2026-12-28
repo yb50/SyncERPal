@@ -76,6 +76,7 @@ public class AppUserService {
         }
     }
 
+    @Transactional
     public AppUser createUser(CreateUserRequest request, String performedBy) {
         boolean isFirstUser = appUserRepository.countUsers() == 0;
 
@@ -149,6 +150,7 @@ public class AppUserService {
         }
     }
 
+    @Transactional
     public AppUser updateUserRole(Long id, UserRole role, String performedBy) {
         requireAdmin(performedBy);
 

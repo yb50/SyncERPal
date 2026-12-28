@@ -7,6 +7,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -23,10 +25,12 @@ public class AuditLogService {
         return auditLogRepository.findAll();
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public AuditLog createAuditLog(String action, String entityType, Long entityId, String message) {
         return createAuditLog(action, entityType, entityId, message, "system");
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public AuditLog createAuditLog(
             String action,
             String entityType,

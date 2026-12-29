@@ -10,11 +10,14 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.IllegalTransactionStateException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -86,6 +89,15 @@ class TransactionAtomicityTests {
         request.setRole(role);
 
         return request;
+    }
+
+    private MockMultipartFile createCsvFile(String content) {
+        return new MockMultipartFile(
+                "file",
+                "items.csv",
+                "text/csv",
+                content.getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     private void simulateAuditLogFailure() {
@@ -371,5 +383,102 @@ class TransactionAtomicityTests {
         assertNotNull(saved);
         assertEquals("delete-user", saved.getUsername());
         assertEquals(UserRole.WORKER, saved.getRole());
+    }
+
+    @Test
+    void successfulCsvImportPersistsItemsAndAuditLogs() {
+        int auditCountBefore = auditLogRepository.findAll().size();
+
+        MockMultipartFile file = createCsvFile("""
+            sku,name,lowStockThreshold
+            CSV-SUCCESS-1,First item,5
+            CSV-SUCCESS-2,Second item,10
+            CSV-SUCCESS-1,Duplicate item,5
+            """);
+
+        ItemImportResult result =
+                itemService.importItemsFromCsv(file, username);
+
+        assertEquals(2, result.getImportedCount());
+        assertEquals(1, result.getSkippedCount());
+
+        assertTrue(itemRepository.existsBySku("CSV-SUCCESS-1"));
+        assertTrue(itemRepository.existsBySku("CSV-SUCCESS-2"));
+
+        assertEquals(
+                auditCountBefore + 2,
+                auditLogRepository.findAll().size()
+        );
+    }
+
+    @Test
+    void csvImportRollsBackWhenLaterRowIsInvalid() {
+        int auditCountBefore = auditLogRepository.findAll().size();
+
+        MockMultipartFile file = createCsvFile("""
+            sku,name,lowStockThreshold
+            CSV-VALID-FIRST,Valid item,5
+            CSV-INVALID-SECOND,Invalid item,not-a-number
+            """);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> itemService.importItemsFromCsv(file, username)
+        );
+
+        assertTrue(
+                exception.getMessage().contains(
+                        "lowStockThreshold must be a number."
+                )
+        );
+
+        verify(auditLogRepository).save(
+                argThat(log -> log != null &&
+                        "Created item: CSV-VALID-FIRST".equals(log.getMessage()))
+        );
+
+        assertFalse(itemRepository.existsBySku("CSV-VALID-FIRST"));
+        assertFalse(itemRepository.existsBySku("CSV-INVALID-SECOND"));
+
+        assertEquals(
+                auditCountBefore,
+                auditLogRepository.findAll().size()
+        );
+    }
+
+    @Test
+    void csvImportRollsBackWhenLaterAuditFails() {
+        int auditCountBefore = auditLogRepository.findAll().size();
+
+        MockMultipartFile file = createCsvFile("""
+            sku,name,lowStockThreshold
+            CSV-AUDIT-FIRST,First item,5
+            CSV-AUDIT-SECOND,Second item,10
+            """);
+
+        doThrow(new DataIntegrityViolationException("Simulated audit failure"))
+                .when(auditLogRepository)
+                .save(argThat(log -> log != null &&
+                        "Created item: CSV-AUDIT-SECOND".equals(log.getMessage())));
+
+        DataIntegrityViolationException exception = assertThrows(
+                DataIntegrityViolationException.class,
+                () -> itemService.importItemsFromCsv(file, username)
+        );
+
+        assertEquals("Simulated audit failure", exception.getMessage());
+
+        verify(auditLogRepository).save(
+                argThat(log -> log != null &&
+                        "Created item: CSV-AUDIT-FIRST".equals(log.getMessage()))
+        );
+
+        assertFalse(itemRepository.existsBySku("CSV-AUDIT-FIRST"));
+        assertFalse(itemRepository.existsBySku("CSV-AUDIT-SECOND"));
+
+        assertEquals(
+                auditCountBefore,
+                auditLogRepository.findAll().size()
+        );
     }
 }

@@ -49,6 +49,9 @@ class TransactionAtomicityTests {
     @Autowired
     private InventoryLocationRepository inventoryLocationRepository;
 
+    @Autowired
+    private AppUserRepository appUserRepository;
+
     @MockitoSpyBean
     private AuditLogRepository auditLogRepository;
 
@@ -73,6 +76,16 @@ class TransactionAtomicityTests {
         item.setLowStockThreshold(0);
 
         return item;
+    }
+
+    private CreateUserRequest newUserRequest(String username, UserRole role) {
+        CreateUserRequest request = new CreateUserRequest();
+
+        request.setUsername(username);
+        request.setPassword(UUID.randomUUID().toString());
+        request.setRole(role);
+
+        return request;
     }
 
     private void simulateAuditLogFailure() {
@@ -283,5 +296,80 @@ class TransactionAtomicityTests {
 
         assertNotNull(saved);
         assertEquals("DELETE-LOC", saved.getCode());
+    }
+
+    @Test
+    void successfulUserManagementPersistsAuditLogs() {
+        AppUser user = appUserService.createUser(
+                newUserRequest("success-user", UserRole.WORKER),
+                username
+        );
+
+        assertTrue(appUserRepository.existsByUsername("success-user"));
+        assertTrue(hasAuditLog("CREATE_USER", user.getId()));
+
+        appUserService.updateUserRole(
+                user.getId(), UserRole.MANAGER, username
+        );
+
+        assertEquals(
+                UserRole.MANAGER,
+                appUserRepository.findById(user.getId()).getRole()
+        );
+        assertTrue(hasAuditLog("UPDATE_USER_ROLE", user.getId()));
+
+        appUserService.deleteUser(user.getId(), username);
+
+        assertNull(appUserRepository.findById(user.getId()));
+        assertTrue(hasAuditLog("DELETE_USER", user.getId()));
+    }
+
+    @Test
+    void userCreationRollsBackWhenAuditFails() {
+        CreateUserRequest request =
+                newUserRequest("rollback-user", UserRole.WORKER);
+
+        assertAuditFailure(
+                () -> appUserService.createUser(request, username)
+        );
+
+        assertFalse(appUserRepository.existsByUsername("rollback-user"));
+    }
+
+    @Test
+    void userRoleUpdateRollsBackWhenAuditFails() {
+        AppUser original = appUserService.createUser(
+                newUserRequest("role-update-user", UserRole.WORKER),
+                username
+        );
+
+        assertAuditFailure(
+                () -> appUserService.updateUserRole(
+                        original.getId(), UserRole.MANAGER, username
+                )
+        );
+
+        AppUser saved = appUserRepository.findById(original.getId());
+
+        assertNotNull(saved);
+        assertEquals(UserRole.WORKER, saved.getRole());
+    }
+
+    @Test
+    void userDeletionRollsBackWhenAuditFails() {
+        AppUser original = appUserService.createUser(
+                newUserRequest("delete-user", UserRole.WORKER),
+                username
+        );
+
+        assertAuditFailure(
+                () -> appUserService.deleteUser(original.getId(), username)
+        );
+
+        AppUser saved = appUserRepository.findById(original.getId());
+
+        assertNotNull(saved);
+        assertEquals("delete-user", saved.getUsername());
+        assertEquals(UserRole.WORKER, saved.getRole());
     }
 }

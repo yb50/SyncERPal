@@ -89,6 +89,9 @@ Development principles and workflow are documented in DEVELOPMENT_GUIDE.md.
 - CSV exports for items, low stock, movements, transfers, balances and audit logs.
 - Audit logging.
 - Server-generated record IDs for item, location and stock movement creation.
+- Atomic catalog, user management and CSV import operations.
+- Mandatory transaction participation for audit log creation.
+- Automated transaction rollback verification.
 
 ### Backend infrastructure
 
@@ -167,7 +170,7 @@ Discuss schema changes and migrations before implementation.
 - [x] Prevent client-controlled record IDs
 - [x] Protect against concurrent stock modifications
 - [x] Add database uniqueness constraints
-- [ ] Ensure catalog, user and audit operations are atomic
+- [x] Ensure catalog, user and audit operations are atomic
 - [ ] Allow stock adjustments to zero
 
 ### Phase 2 — Security
@@ -224,37 +227,29 @@ Discuss schema changes and migrations before implementation.
 ## 7. Current major assignment
 
 - Phase: Phase 1 — Data integrity
-- Assignment: Ensure catalog, user and audit operations are atomic
-- Priority: Critical
+- Assignment: Allow stock adjustments to zero
+- Priority: Recommended
 - Status: Not started
-- Recommended reasoning effort: GPT-6.2 Sol High
+- Recommended reasoning effort: GPT-6.2 Sol Medium
 
 ### Objective
 
-Ensure related catalog, user and audit operations succeed
-or fail together within appropriate transaction boundaries.
+Allow stock adjustments to set inventory quantities to zero
+while continuing to reject negative quantities and zero-quantity
+stock receipts, issues and transfers.
 
 ### Next implementation step
 
-Review existing service methods, transaction boundaries
-and audit logging for potential partial database updates.
+Review backend and frontend quantity validation and identify
+the changes required to support zero-quantity adjustments.
 
 ## 8. Latest available verification results
 
 | Check | Result |
 |---|---|
-| Frontend build | Passed at baseline |
-| Frontend lint | 4 errors and 5 warnings at baseline |
-| Frontend automated tests | Not configured at baseline |
-| Record ID manual verification | Previously reported; detailed results not recorded |
-| Backend automated tests | 53 passed, 0 failed |
-| Backend Maven package | Passed |
-| Concurrency verification | Passed |
-| Backend automated tests | 62 passed, 0 failed, 0 skipped |
-| Backend Maven package | Passed (2026-12-28) |
-| Database uniqueness verification | Passed |
-| Database conflict handling tests | Passed |
-| Existing H2 database migration | Manually verified |
+| Backend automated tests | 77 passed, 0 failed, 0 errors, 0 skipped (2026-12-29) |
+| Transaction atomicity tests | 15 passed |
+| Backend Maven package | Passed (2026-12-29) |
 
 Historical test and build results are reported results, not newly executed checks.
 
@@ -262,6 +257,14 @@ Historical test and build results are reported results, not newly executed check
 
 | Commit | Outcome |
 |---|---|
+| cdd5293 | Verify CSV import atomicity |
+| 2bafa89 | Verify user management atomicity |
+| eb9553c | Verify catalog update and deletion rollback |
+| 037452d | Verify catalog creation rollback |
+| 20368bd | Require transactions for audit logs |
+| d3928fe | Make user management atomic |
+| 1b9955d | Make catalog creation atomic |
+| 8a09096 | Document database uniqueness milestone |
 | b634a12 | Document manual uniqueness migration |
 | e1ac7e4 | Verify database conflict handling |
 | 5e22719 | Handle database uniqueness violations |
@@ -283,10 +286,11 @@ Historical test and build results are reported results, not newly executed check
 | 02f34a4 | Introduce toast notifications |
 | 416e7ee | Fix View History navigation |
 
-Latest inspected GitHub commit: 6db00a9.
+Latest inspected GitHub commit: cdd5293.
 
 ## 10. Known issues and deferred work
 
+- Concurrent first-administrator provisioning and last-administrator changes remain to be addressed during security hardening.
 - Existing H2 schema changes require manual migration.
 - Production database schema provisioning remains to be addressed.
 - Frontend lint errors and warnings remain outstanding.

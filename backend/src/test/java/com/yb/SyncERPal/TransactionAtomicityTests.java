@@ -7,6 +7,7 @@ import com.yb.SyncERPal.service.*;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
@@ -78,6 +79,23 @@ class TransactionAtomicityTests {
         doThrow(new IllegalStateException("Simulated audit failure"))
                 .when(auditLogRepository)
                 .save(any(AuditLog.class));
+    }
+
+    private void assertAuditFailure(Executable operation) {
+        int auditCountBefore = auditLogRepository.findAll().size();
+
+        simulateAuditLogFailure();
+
+        InvalidDataAccessApiUsageException exception = assertThrows(
+                InvalidDataAccessApiUsageException.class,
+                operation
+        );
+
+        Throwable cause = exception.getMostSpecificCause();
+
+        assertInstanceOf(IllegalStateException.class, cause);
+        assertEquals("Simulated audit failure", cause.getMessage());
+        assertEquals(auditCountBefore, auditLogRepository.findAll().size());
     }
 
     private boolean hasAuditLog(String action, Long entityId) {
@@ -174,5 +192,96 @@ class TransactionAtomicityTests {
         );
 
         assertEquals(auditCountBefore, auditLogRepository.findAll().size());
+    }
+
+    @Test
+    void itemUpdateRollsBackWhenAuditFails() {
+        Item original = itemService.createItem(
+                newItem("UPDATE-ORIGINAL-SKU"),
+                username
+        );
+
+        Item updated = newItem("UPDATE-NEW-SKU");
+        updated.setName("Updated item");
+        updated.setQuantity(0);
+        updated.setLowStockThreshold(5);
+
+        assertAuditFailure(
+                () -> itemService.updateItem(
+                        original.getId(), updated, username
+                )
+        );
+
+        Item saved = itemRepository.findItem(original.getId());
+
+        assertNotNull(saved);
+        assertEquals("UPDATE-ORIGINAL-SKU", saved.getSku());
+        assertEquals("Test item", saved.getName());
+        assertEquals(0, saved.getLowStockThreshold());
+        assertFalse(itemRepository.existsBySku("UPDATE-NEW-SKU"));
+    }
+
+    @Test
+    void itemDeletionRollsBackWhenAuditFails() {
+        Item original = itemService.createItem(
+                newItem("DELETE-SKU"),
+                username
+        );
+
+        assertAuditFailure(
+                () -> itemService.deleteItem(original.getId(), username)
+        );
+
+        Item saved = itemRepository.findItem(original.getId());
+
+        assertNotNull(saved);
+        assertEquals("DELETE-SKU", saved.getSku());
+    }
+
+    @Test
+    void locationUpdateRollsBackWhenAuditFails() {
+        InventoryLocation original =
+                inventoryLocationService.createLocation(
+                        new InventoryLocation("UPDATE-OLD-LOC", "Original location"),
+                        username
+                );
+
+        InventoryLocation updated =
+                new InventoryLocation("UPDATE-NEW-LOC", "Updated location");
+
+        assertAuditFailure(
+                () -> inventoryLocationService.updateLocation(
+                        original.getId(), updated, username
+                )
+        );
+
+        InventoryLocation saved =
+                inventoryLocationRepository.findById(original.getId());
+
+        assertNotNull(saved);
+        assertEquals("UPDATE-OLD-LOC", saved.getCode());
+        assertEquals("Original location", saved.getName());
+        assertFalse(inventoryLocationRepository.existsByCode("UPDATE-NEW-LOC"));
+    }
+
+    @Test
+    void locationDeletionRollsBackWhenAuditFails() {
+        InventoryLocation original =
+                inventoryLocationService.createLocation(
+                        new InventoryLocation("DELETE-LOC", "Test location"),
+                        username
+                );
+
+        assertAuditFailure(
+                () -> inventoryLocationService.deleteLocation(
+                        original.getId(), username
+                )
+        );
+
+        InventoryLocation saved =
+                inventoryLocationRepository.findById(original.getId());
+
+        assertNotNull(saved);
+        assertEquals("DELETE-LOC", saved.getCode());
     }
 }

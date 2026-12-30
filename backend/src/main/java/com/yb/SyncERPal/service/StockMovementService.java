@@ -60,7 +60,16 @@ public class StockMovementService {
             throw new IllegalArgumentException("Movement type is required");
         }
 
-        if (stockMovement.getQuantity() == null || stockMovement.getQuantity() <= 0) {
+        if (stockMovement.getQuantity() == null) {
+            throw new IllegalArgumentException("Movement quantity is required.");
+        }
+
+        if (stockMovement.getQuantity() < 0) {
+            throw new IllegalArgumentException("Movement quantity cannot be negative.");
+        }
+
+        if (stockMovement.getType() != StockMovementType.ADJUSTMENT
+                && stockMovement.getQuantity() == 0) {
             throw new IllegalArgumentException("Movement quantity must be greater than 0.");
         }
 

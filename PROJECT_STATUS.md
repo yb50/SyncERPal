@@ -74,6 +74,7 @@ Development principles and workflow are documented in DEVELOPMENT_GUIDE.md.
 - Stock transfers.
 - Transactional stock operations.
 - Stock movement and transfer history.
+- Zero-quantity stock adjustments with movement-type-specific frontend and backend validation.
 
 ### User interface
 
@@ -171,7 +172,7 @@ Discuss schema changes and migrations before implementation.
 - [x] Protect against concurrent stock modifications
 - [x] Add database uniqueness constraints
 - [x] Ensure catalog, user and audit operations are atomic
-- [ ] Allow stock adjustments to zero
+- [x] Allow stock adjustments to zero
 
 ### Phase 2 — Security
 
@@ -226,37 +227,46 @@ Discuss schema changes and migrations before implementation.
 
 ## 7. Current major assignment
 
-- Phase: Phase 1 — Data integrity
-- Assignment: Allow stock adjustments to zero
-- Priority: Recommended
+- Phase: Phase 2 — Security
+- Assignment: Harden development and production configuration
+- Priority: Critical
 - Status: Not started
-- Recommended reasoning effort: GPT-6.2 Sol Medium
+- Recommended reasoning effort: GPT-6.2 Sol High
 
 ### Objective
 
-Allow stock adjustments to set inventory quantities to zero
-while continuing to reject negative quantities and zero-quantity
-stock receipts, issues and transfers.
+Ensure development and production configurations are
+appropriately separated and that development-only
+functionality, insecure defaults and sensitive configuration
+do not create unnecessary production security risks.
 
 ### Next implementation step
 
-Review backend and frontend quantity validation and identify
-the changes required to support zero-quantity adjustments.
+Review application properties, Spring profiles, security
+configuration, CORS settings, H2 console accessibility
+and environment variable handling.
 
 ## 8. Latest available verification results
 
 | Check | Result |
 |---|---|
-| Backend automated tests | 77 passed, 0 failed, 0 errors, 0 skipped (2026-12-29) |
+| Backend automated tests | 90 passed (2026-12-30) |
 | Transaction atomicity tests | 15 passed |
+| Stock adjustment tests | 13 passed |
+| Stock adjustment frontend validation | Passed |
+| Stock adjustment manual end-to-end verification | 9/9 checks passed (2026-12-30) |
 | Backend Maven package | Passed (2026-12-29) |
 
-Historical test and build results are reported results, not newly executed checks.
+Runtime verification results are reported by the developer.
 
 ## 9. Recent completed work
 
 | Commit | Outcome |
 |---|---|
+| e1f4a98 | Permit zero adjustments in frontend |
+| 08b3f92 | Verify stock adjustment quantities |
+| 8182ef4 | Allow zero-quantity stock adjustments |
+| 972448e | Document transaction atomicity milestone |
 | cdd5293 | Verify CSV import atomicity |
 | 2bafa89 | Verify user management atomicity |
 | eb9553c | Verify catalog update and deletion rollback |
@@ -286,7 +296,7 @@ Historical test and build results are reported results, not newly executed check
 | 02f34a4 | Introduce toast notifications |
 | 416e7ee | Fix View History navigation |
 
-Latest inspected GitHub commit: cdd5293.
+Latest inspected GitHub commit: e1f4a98.
 
 ## 10. Known issues and deferred work
 

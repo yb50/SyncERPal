@@ -74,7 +74,7 @@ function StockMovementForm({
           onChange={(event) => onMovementQuantityChange(event.target.value)}
           disabled={!canCreateStockMovements}
           required
-          min="1"
+          min={movementType === "ADJUSTMENT" ? 0 : 1}
         />
       </div>
 

@@ -117,7 +117,7 @@ Working directory: backend/
 
 Development:
 
-    .\mvnw.cmd spring-boot:run
+    .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
 
 Automated tests:
 

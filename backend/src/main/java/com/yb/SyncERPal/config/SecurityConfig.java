@@ -38,7 +38,6 @@ public class SecurityConfig {
         return http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .headers(headers -> headers.frameOptions(frameOptions -> frameOptions.sameOrigin()))
                 .authorizeHttpRequests(auth -> auth
                         // ==================================
                         // CORS preflight requests
@@ -125,7 +124,7 @@ public class SecurityConfig {
                         // H2 console - development only
                         // ==================================
 
-                        .requestMatchers("/h2-console/**").permitAll()
+                        .requestMatchers("/h2-console", "/h2-console/**").denyAll()
 
                         // ==================================
                         // Swagger/OpenAPI
